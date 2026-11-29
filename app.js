@@ -42,7 +42,21 @@ document.addEventListener("keydown", e => { const l = $("#lb"); if (!l) return; 
 let lx = 0; root.addEventListener("touchstart", e => { if (e.target.closest("#lb")) lx = e.touches[0].clientX; }, { passive: true });
 root.addEventListener("touchend", e => { if (!e.target.closest("#lb")) return; const dx = e.changedTouches[0].clientX - lx; if (Math.abs(dx) > 50) lbMove(dx < 0 ? 1 : -1); }, { passive: true });
 const stL = document.createElement("style"); stL.textContent = "#kc .st>img{object-position:center 22%} #kc .box>.sl .st>*{aspect-ratio:auto;height:min(56vh,440px);object-fit:contain;background:#fff0ec;cursor:zoom-in;object-position:center} #kc #lb{position:absolute;inset:0;z-index:30;background:rgba(25,12,15,.95);display:flex;align-items:center;justify-content:center} #kc #lb img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom} #kc #lb button{all:unset;cursor:pointer;position:absolute;color:#fff;background:rgba(255,255,255,.2);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;z-index:2} #kc #lb .lbx{top:14px;right:14px} #kc #lb .lbn{top:50%;transform:translateY(-50%)} #kc #lb .lbn.l{left:12px} #kc #lb .lbn.r{right:12px} #kc #lb .lbc{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:13px} #kc #lb button:focus-visible{outline:3px solid #f4a6b7}"; document.head.appendChild(stL);
-const BUCKET = "foto-kucing";
+const BUCKET = "foto-kucing";const navStack = []; let lastKey = null, goingBack = false;
+const baseRenderBk = render;
+render = () => {
+  baseRenderBk();
+  const k = view + "|" + selId;
+  if (lastKey !== null && k !== lastKey && !goingBack) { navStack.push(lastKey); if (navStack.length > 30) navStack.shift(); }
+  lastKey = k;
+  if (navStack.length || view !== "list") $("#main").insertAdjacentHTML("afterbegin", `<button class="back" data-act="back" aria-label="Kembali">←</button>`);
+};
+function goBack() { const k = navStack.pop(); let v = "list", s = selId; if (k) { const i = k.indexOf("|"); v = k.slice(0, i); s = k.slice(i + 1); s = s === "null" ? null : s; } goingBack = true; view = v; selId = s; render(); goingBack = false; }
+root.addEventListener("click", e => { if (e.target.closest('[data-act="back"]')) goBack(); });
+const baseModal = modal;
+modal = (h, w = "") => baseModal(`<button class="mback${h.startsWith('<div class="sl"') ? " abs" : ""}" data-act="close2" aria-label="Kembali">←</button>` + h, w);
+const stB = document.createElement("style"); stB.textContent = "#kc .back,#kc .mback{all:unset;cursor:pointer;box-sizing:border-box;width:40px;height:40px;border-radius:50%;background:#fff;color:#e8697f;display:grid;place-items:center;font-size:22px;font-weight:700;box-shadow:0 4px 12px rgba(240,100,125,.25)} #kc .back{position:sticky;top:6px;z-index:3;margin-bottom:10px} #kc .mback{margin-bottom:8px} #kc .mback.abs{position:absolute;top:14px;left:14px;z-index:6;margin:0;background:rgba(255,255,255,.92)} #kc .box{position:relative} #kc .back:focus-visible,#kc .mback:focus-visible{outline:3px solid #f4a6b7}"; document.head.appendChild(stB);
+
 let sb = null, cats = [], admin = false, view = "list", selId = null, q = "", fg = "", fs = "", busy = false, prs = [];
 const $ = s => root.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
