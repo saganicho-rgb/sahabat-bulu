@@ -42,6 +42,21 @@ document.addEventListener("keydown", e => { const l = $("#lb"); if (!l) return; 
 let lx = 0; root.addEventListener("touchstart", e => { if (e.target.closest("#lb")) lx = e.touches[0].clientX; }, { passive: true });
 root.addEventListener("touchend", e => { if (!e.target.closest("#lb")) return; const dx = e.changedTouches[0].clientX - lx; if (Math.abs(dx) > 50) lbMove(dx < 0 ? 1 : -1); }, { passive: true });
 const stL = document.createElement("style"); stL.textContent = "#kc .st>img{object-position:center 22%} #kc .box>.sl .st>*{aspect-ratio:auto;height:min(56vh,440px);object-fit:contain;background:#fff0ec;cursor:zoom-in;object-position:center} #kc #lb{position:absolute;inset:0;z-index:30;background:rgba(25,12,15,.95);display:flex;align-items:center;justify-content:center} #kc #lb img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom} #kc #lb button{all:unset;cursor:pointer;position:absolute;color:#fff;background:rgba(255,255,255,.2);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;z-index:2} #kc #lb .lbx{top:14px;right:14px} #kc #lb .lbn{top:50%;transform:translateY(-50%)} #kc #lb .lbn.l{left:12px} #kc #lb .lbn.r{right:12px} #kc #lb .lbc{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:13px} #kc #lb button:focus-visible{outline:3px solid #f4a6b7}"; document.head.appendChild(stL);
+let hargaMap = {}, hargaAdm = false;
+const rupiah = n => "Rp " + Number(n).toLocaleString("id-ID");
+const hasH = c => admin && hargaMap[c.id] != null;
+const rp = c => isKid(c) && hasH(c) ? `<b class="harga">${rupiah(hargaMap[c.id])}</b>` : "";
+const hr = c => isKid(c) && hasH(c) ? `<dt>Harga</dt><dd><b>${rupiah(hargaMap[c.id])}</b></dd>` : "";
+const kidHarga = () => { const w = $("#f-harga"); if (!w || !($("#f-ayah").value || $("#f-ibu").value) || w.value === "") return null; const n = Math.round(Number(w.value)); return n >= 0 ? n : null; };
+const baseLoad = load;
+load = async () => { await baseLoad(); hargaMap = {}; if (IS_PREVIEW || !admin || !sb) return; const r = await sb.from("harga_kucing").select("*"); if (r.error) toast("Harga: " + r.error.message); else (r.data || []).forEach(x => { hargaMap[x.kucing_id] = x.harga; }); };
+const baseRenderH = render;
+render = () => { if (admin !== hargaAdm) { hargaAdm = admin; hargaMap = {}; if (admin && !IS_PREVIEW) load().then(render).catch(() => {}); } baseRenderH(); };
+const baseForm = form;
+form = id => { baseForm(id); const s = $("#f-st"); if (!s) return; s.insertAdjacentHTML("afterend", `<div id="f-hwrap"><label>Harga (Rp), khusus anak kucing</label><input id="f-harga" type="number" min="0" step="1000" inputmode="numeric" placeholder="contoh: 2500000" value="${id && hargaMap[id] != null ? hargaMap[id] : ""}"></div>`); const sync = () => { $("#f-hwrap").hidden = !($("#f-ayah").value || $("#f-ibu").value); }; $("#f-ayah").addEventListener("change", sync); $("#f-ibu").addEventListener("change", sync); sync(); };
+const stH = document.createElement("style"); stH.textContent = "#kc .card b.harga{margin:0;font-size:14px;color:#e8697f}"; document.head.appendChild(stH);
+const baseDetailH = detail;
+detail = id => { baseDetailH(id); const c = byId(id), d = $("#ov .box dl"), s = d && d.querySelector("dd"); if (c && s && hr(c)) s.insertAdjacentHTML("afterend", hr(c)); };
 const BUCKET = "foto-kucing";const navStack = []; let lastKey = null, goingBack = false;
 const baseRenderBk = render;
 render = () => {
@@ -83,7 +98,7 @@ const slider = c => {
   const bd = isKid(c) ? `<span class="bdg ${stOf(c)}">${esc(stOf(c))}</span>` : "";
   return `<div class="sl"><div class="st">${sl.map(u => `<img src="${esc(u)}" alt="${esc(c.nama)}" loading="lazy">`).join("")}</div>${bd}${n > 1 ? `<button class="sa l" data-act="slide" data-d="-1" aria-label="Sebelumnya">‹</button><button class="sa r" data-act="slide" data-d="1" aria-label="Berikutnya">›</button><div class="sd">${Array.from({ length: n }, (_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}</div>`;
 };
-const card = (c, cls = "", from = "") => `<div class="card glass ${cls}" data-act="${cls === "me" ? "detail" : "pick"}" data-id="${c.id}">${slider(c)}<b>${esc(c.nama)}</b><small>${c.jenis_kelamin === "Jantan" ? "♂" : "♀"} ${esc(umur(c.tanggal_lahir, c.tanggal_wafat))}${c.tanggal_wafat ? " (alm.)" : ""}</small>${from ? `<span class="tag">${esc(from)}</span>` : ""}</div>`;
+const card = (c, cls = "", from = "") => `<div class="card glass ${cls}" data-act="${cls === "me" ? "detail" : "pick"}" data-id="${c.id}">${slider(c)}<b>${esc(c.nama)}</b><small>${c.jenis_kelamin === "Jantan" ? "♂" : "♀"} ${esc(umur(c.tanggal_lahir, c.tanggal_wafat))}${c.tanggal_wafat ? " (alm.)" : ""}</small>${rp(c)}${from ? `<span class="tag">${esc(from)}</span>` : ""}</div>`;
 
 function previewData() {
   const k = (id, nama, jk, warna, lahir, a, i) => ({ id, nama, jenis_kelamin: jk, ras: "Domestik", warna_bulu: warna, tanggal_lahir: lahir, tanggal_wafat: null, foto_url: "", ayah_id: a || null, ibu_id: i || null, catatan: "", status_adopsi: { d3: "Booked", d4: "Adopted" }[id] || "Tersedia" });
@@ -255,7 +270,7 @@ async function save(id) {
     if (url3 || (old && "foto3_url" in old)) row.foto3_url = url3 || null;
     const st = $("#f-st").value; if (st !== "Tersedia" || (old && "status_adopsi" in old)) row.status_adopsi = st;
     if (IS_PREVIEW) { if (id) Object.assign(old, row); else cats.push({ id: "p" + Date.now(), ...row }); }
-    else { const r = id ? await sb.from("kucing").update(row).eq("id", id) : await sb.from("kucing").insert(row); if (r.error) throw r.error; await load(); }
+    else { const r = id ? await sb.from("kucing").update(row).eq("id", id).select("id").single() : await sb.from("kucing").insert(row).select("id").single(); if (r.error) throw r.error; { const hv = kidHarga(), rid = r.data.id; const h = hv == null ? await sb.from("harga_kucing").delete().eq("kucing_id", rid) : await sb.from("harga_kucing").upsert({ kucing_id: rid, harga: hv }); if (h.error) throw h.error; } await load(); }
     $("#ov").innerHTML = ""; render(); toast("Data tersimpan");
   } catch (e) { toast("Gagal menyimpan: " + e.message + (/foto2_url|foto3_url|status_adopsi/.test(e.message) ? " (jalankan SQL supabase-media.sql dan supabase-adopsi.sql dulu)" : "")); }
   finally { busy = false; }
